@@ -13,10 +13,25 @@ O projeto abre uma instância persistente do Chromium, acessa `https://web.whats
 - `GET /whatsapp/status`: informa se está logado ou se precisa escanear QR Code.
 - `GET /whatsapp/qr`: retorna uma imagem PNG da tela do WhatsApp Web para o usuário escanear o QR Code.
 - `POST /whatsapp/send`: envia uma mensagem livre.
-- `POST /whatsapp/send-budget`: monta e envia uma mensagem de orçamento.
+- `POST /whatsapp/send-quote`: envia para a equipe os dados preenchidos pelo cliente no formulário.
+- `POST /whatsapp/send-budget`: alias compatível com o payload de orçamento/lead.
 - `POST /whatsapp/logout`: fecha a sessão. Use `?delete_profile=true` para apagar também os dados do Chromium.
 
 ## Instalação no Debian
+
+Se você colocou o projeto por `.zip` no servidor:
+
+```bash
+cd /var
+apt update
+apt install -y unzip curl
+unzip whatsapp-api.zip -d whatsapp-api
+cd whatsapp-api
+chmod +x scripts/*.sh
+./scripts/install-debian.sh
+```
+
+Se você for clonar por Git:
 
 ```bash
 sudo apt update
@@ -27,22 +42,136 @@ chmod +x scripts/*.sh
 ./scripts/install-debian.sh
 ```
 
-Para rodar:
+## Executar o Projeto
+
+Com o projeto instalado, rode:
 
 ```bash
+cd /var/whatsapp-api
 ./scripts/run-with-xvfb.sh
 ```
 
-A API ficará disponível em:
+Enquanto esse comando estiver aberto, a API estará rodando. Para parar, use `Ctrl+C`.
+
+Por padrão, a API fica disponível em:
 
 ```text
 http://localhost:8000
 ```
 
-Documentação interativa:
+Se estiver acessando de fora do servidor:
 
 ```text
-http://localhost:8000/docs
+http://SEU_DOMINIO_OU_IP:8000/docs
+```
+
+Exemplo:
+
+```text
+http://blissmomentos.site:8000/docs
+```
+
+Teste rápido pelo servidor:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Resposta esperada:
+
+```json
+{"ok":true}
+```
+
+## Rodar em Segundo Plano com systemd
+
+Depois que o teste manual funcionar, configure a aplicação como serviço para ela continuar rodando mesmo depois de fechar o SSH/PuTTY.
+
+Estes comandos assumem que o projeto está em:
+
+```text
+/var/whatsapp-api
+```
+
+Crie o serviço:
+
+```bash
+cat > /etc/systemd/system/whatsapp-api.service <<'EOF'
+[Unit]
+Description=Story Maker WhatsApp API
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/whatsapp-api
+EnvironmentFile=-/var/whatsapp-api/.env
+ExecStart=/var/whatsapp-api/scripts/run-with-xvfb.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+```
+
+Recarregue o systemd:
+
+```bash
+systemctl daemon-reload
+```
+
+Inicie a API em segundo plano:
+
+```bash
+systemctl start whatsapp-api
+```
+
+Verifique o status:
+
+```bash
+systemctl status whatsapp-api
+```
+
+Teste a API:
+
+```bash
+curl http://localhost:8000/health
+```
+
+Ver logs em tempo real:
+
+```bash
+journalctl -u whatsapp-api -f
+```
+
+Parar a API:
+
+```bash
+systemctl stop whatsapp-api
+```
+
+Reiniciar a API:
+
+```bash
+systemctl restart whatsapp-api
+```
+
+Habilitar para iniciar automaticamente quando o servidor ligar:
+
+```bash
+systemctl enable whatsapp-api
+```
+
+Desabilitar a inicialização automática:
+
+```bash
+systemctl disable whatsapp-api
+```
+
+Se você alterar arquivos do projeto, reinicie o serviço:
+
+```bash
+systemctl restart whatsapp-api
 ```
 
 ## Docker opcional
@@ -58,9 +187,18 @@ O volume em `data/` preserva o perfil do Chromium e mantém a sessão do WhatsAp
 
 1. Inicie a API.
 2. Chame `POST /whatsapp/start`.
-3. Abra `GET /whatsapp/qr` no navegador.
+3. Abra `GET /whatsapp/qr` no navegador, por exemplo `http://blissmomentos.site:8000/whatsapp/qr`.
 4. No celular, abra WhatsApp, vá em dispositivos conectados e escaneie o QR Code.
 5. Chame `GET /whatsapp/status` até retornar `logged_in: true`.
+
+Pelo terminal do servidor:
+
+```bash
+curl -X POST http://localhost:8000/whatsapp/start
+curl http://localhost:8000/whatsapp/status
+```
+
+O QR Code expira rápido. Se o WhatsApp pedir para verificar a conexão, recarregue `/whatsapp/qr` e escaneie o QR novo.
 
 ## Enviar mensagem livre
 
@@ -73,21 +211,73 @@ curl -X POST http://localhost:8000/whatsapp/send \
   }'
 ```
 
-## Enviar orçamento
+## Enviar dados do formulário
 
 ```bash
-curl -X POST http://localhost:8000/whatsapp/send-budget \
+curl -X POST http://localhost:8000/whatsapp/send-quote \
   -H "Content-Type: application/json" \
   -d '{
     "phone": "21999999999",
-    "budget": {
-      "client_name": "Maria",
-      "service_name": "vídeo institucional",
-      "total_value": "R$ 1.850,00",
-      "budget_link": "https://example.com/orcamento/1042",
-      "notes": "Inclui captação, edição e entrega em 7 dias úteis."
+    "quote": {
+      "name": "Maria Silva",
+      "email": "maria@email.com",
+      "phone": "21988887777",
+      "service": "Story Maker",
+      "eventDate": "2026-10-20",
+      "eventTime": "15:30",
+      "address": "Rua das Flores, 123 - Rio de Janeiro/RJ",
+      "eventType": "Aniversário",
+      "guestCount": 80,
+      "details": "Quero cobertura para stories durante a festa.",
+      "quoteId": 1042,
+      "adminUrl": "https://blissmomentos.site/admin/orcamentos"
     }
   }'
+```
+
+O campo `phone` de fora é o número que vai receber a mensagem, por exemplo o WhatsApp da video maker/story maker. O campo `quote.phone` é o telefone informado pelo cliente no formulário.
+
+## Integração com o PHP do Formulário
+
+O arquivo `api/quotes.php` chama automaticamente a API Python depois que o pedido é salvo e o e-mail é disparado.
+
+No `api/config.php`, configure:
+
+```php
+'whatsapp' => [
+    'enabled' => true,
+    'api_url' => 'http://127.0.0.1:8000',
+    'recipient_phone' => '5521999999999',
+    'timeout_seconds' => 8,
+],
+```
+
+Campos:
+
+- `enabled`: liga/desliga o envio automático por WhatsApp.
+- `api_url`: URL interna da API Python. Se PHP e Python estão no mesmo servidor, use `http://127.0.0.1:8000`.
+- `recipient_phone`: WhatsApp da video maker/story maker que vai receber os dados do formulário.
+- `timeout_seconds`: tempo máximo para o PHP esperar a API Python responder.
+
+O PHP precisa da extensão `curl` habilitada. No Debian/Ubuntu:
+
+```bash
+apt install -y php-curl
+systemctl restart apache2
+```
+
+Se o servidor usa Nginx/PHP-FPM:
+
+```bash
+apt install -y php-curl
+systemctl restart php*-fpm
+systemctl restart nginx
+```
+
+Se o WhatsApp falhar, o cadastro do orçamento não é bloqueado. O erro fica registrado em:
+
+```text
+api/debug.log
 ```
 
 ## Logout e limpeza

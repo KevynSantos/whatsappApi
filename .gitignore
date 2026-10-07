@@ -47,3 +47,7 @@ chromium-profile/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Imported PHP app local files
+api/config.php
+api/debug.log

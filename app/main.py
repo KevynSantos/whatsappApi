@@ -2,8 +2,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 
-from app.message_templates import build_budget_message
-from app.schemas import LogoutResponse, SendBudgetRequest, SendMessageRequest, SendResponse, SessionStatus
+from app.message_templates import build_budget_message, build_quote_lead_message
+from app.schemas import LogoutResponse, SendBudgetRequest, SendMessageRequest, SendQuoteRequest, SendResponse, SessionStatus
 from app.settings import Settings, get_settings
 from app.whatsapp_client import WhatsAppClient
 
@@ -54,6 +54,17 @@ async def whatsapp_qr(client: WhatsAppClient = Depends(get_whatsapp_client)) -> 
 async def send_message(payload: SendMessageRequest, client: WhatsAppClient = Depends(get_whatsapp_client)) -> SendResponse:
     try:
         phone = await client.send_message(payload.phone, payload.message)
+    except Exception as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    return SendResponse(ok=True, phone=phone, status="sent")
+
+
+@app.post("/whatsapp/send-quote", response_model=SendResponse)
+async def send_quote(payload: SendQuoteRequest, client: WhatsAppClient = Depends(get_whatsapp_client)) -> SendResponse:
+    message = build_quote_lead_message(payload.quote)
+    try:
+        phone = await client.send_message(payload.phone, message)
     except Exception as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 

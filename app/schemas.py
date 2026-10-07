@@ -1,24 +1,38 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class BudgetDetails(BaseModel):
-    client_name: str = Field(..., examples=["Maria Silva"])
-    service_name: str = Field(..., examples=["video institucional"])
-    total_value: str = Field(..., examples=["R$ 1.850,00"])
-    budget_link: str | None = Field(default=None, examples=["https://example.com/orcamento/1042"])
-    notes: str | None = Field(default=None, examples=["Inclui captação, edição e entrega em 7 dias úteis."])
+class QuoteLeadDetails(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str = Field(..., examples=["Maria Silva"])
+    email: str = Field(..., examples=["maria@email.com"])
+    phone: str = Field(..., examples=["21999999999"])
+    service: Literal["Story Maker", "Video Maker", "Story Maker + Video Maker"] = Field(..., examples=["Story Maker"])
+    event_date: str = Field(..., alias="eventDate", examples=["2026-10-20"])
+    event_time: str = Field(..., alias="eventTime", examples=["15:30"])
+    address: str = Field(..., examples=["Rua das Flores, 123 - Rio de Janeiro/RJ"])
+    event_type: str | None = Field(default=None, alias="eventType", examples=["Aniversário"])
+    guest_count: int | None = Field(default=None, alias="guestCount", examples=[80])
+    details: str | None = Field(default=None, examples=["Quero cobertura para stories durante a festa."])
+    quote_id: int | None = Field(default=None, alias="quoteId", examples=[1042])
+    admin_url: str | None = Field(default=None, alias="adminUrl", examples=["https://blissmomentos.site/admin/orcamentos"])
 
 
 class SendMessageRequest(BaseModel):
     phone: str = Field(..., examples=["5521999999999"])
-    message: str = Field(..., min_length=1, examples=["Olá Maria! Segue seu orçamento."])
+    message: str = Field(..., min_length=1, examples=["Novo pedido de orçamento recebido."])
 
 
 class SendBudgetRequest(BaseModel):
     phone: str = Field(..., examples=["21999999999"])
-    budget: BudgetDetails
+    budget: QuoteLeadDetails
+
+
+class SendQuoteRequest(BaseModel):
+    phone: str = Field(..., examples=["21999999999"])
+    quote: QuoteLeadDetails
 
 
 class SendResponse(BaseModel):

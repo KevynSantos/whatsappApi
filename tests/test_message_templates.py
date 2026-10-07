@@ -1,20 +1,34 @@
-from app.message_templates import build_budget_message
-from app.schemas import BudgetDetails
+from app.message_templates import build_quote_lead_message
+from app.schemas import QuoteLeadDetails
 
 
-def test_build_budget_message_includes_budget_details():
-    message = build_budget_message(
-        BudgetDetails(
-            client_name="Maria",
-            service_name="video institucional",
-            total_value="R$ 1.850,00",
-            budget_link="https://example.com/orcamento/1042",
-            notes="Inclui edição e trilha.",
+def test_build_quote_lead_message_includes_form_details():
+    message = build_quote_lead_message(
+        QuoteLeadDetails(
+            name="Maria",
+            email="maria@email.com",
+            phone="21999999999",
+            service="Story Maker",
+            eventDate="2026-10-20",
+            eventTime="15:30",
+            address="Rua das Flores, 123",
+            eventType="Aniversário",
+            guestCount=80,
+            details="Quero cobertura para stories.",
+            quoteId=1042,
+            adminUrl="https://blissmomentos.site/admin/orcamentos",
         )
     )
 
-    assert "Olá, Maria!" in message
-    assert "video institucional" in message
-    assert "R$ 1.850,00" in message
-    assert "https://example.com/orcamento/1042" in message
-    assert "Inclui edição e trilha." in message
+    assert "Novo pedido de orçamento recebido" in message
+    assert "Maria" in message
+    assert "maria@email.com" in message
+    assert "21999999999" in message
+    assert "Story Maker" in message
+    assert "2026-10-20" in message
+    assert "15:30" in message
+    assert "Rua das Flores, 123" in message
+    assert "Aniversário" in message
+    assert "80" in message
+    assert "Quero cobertura para stories." in message
+    assert "#1042" in message

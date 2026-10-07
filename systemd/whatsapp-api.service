@@ -4,12 +4,11 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/whatsapp-api
-EnvironmentFile=/opt/whatsapp-api/.env
-ExecStart=/opt/whatsapp-api/scripts/run-with-xvfb.sh
+WorkingDirectory=/var/whatsapp-api
+EnvironmentFile=-/var/whatsapp-api/.env
+ExecStart=/var/whatsapp-api/scripts/run-with-xvfb.sh
 Restart=always
 RestartSec=5
-User=whatsapp
 
 [Install]
 WantedBy=multi-user.target
