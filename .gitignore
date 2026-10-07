@@ -1,0 +1,49 @@
+# Environment and local secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+ENV/
+pip-wheel-metadata/
+build/
+dist/
+*.egg-info/
+
+# Tests and tooling
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# IDE/editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Runtime data
+data/
+logs/
+*.log
+
+# Playwright/Chromium local artifacts
+playwright-report/
+test-results/
+blob-report/
+chrome-profile/
+chromium-profile/
+
+# OS files
+.DS_Store
+Thumbs.db
