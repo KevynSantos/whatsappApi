@@ -15,9 +15,7 @@ require __DIR__ . '/bootstrap.php';
 |
 | Ele registra:
 | - método HTTP
-| - data/hora
 | - dados recebidos pelo PHP
-| - valor específico de "service"
 |
 */
 
@@ -76,17 +74,6 @@ writeDebugLog(
 );
 
 
-/*
-|--------------------------------------------------------------------------
-| LOG ESPECÍFICO DO SERVICE
-|--------------------------------------------------------------------------
-*/
-
-writeDebugLog(
-    'SERVICE recebido: [' .
-    (string)($data['service'] ?? 'NÃO INFORMADO') .
-    ']'
-);
 
 
 /*
@@ -113,23 +100,6 @@ $phone = requiredString(
     'o telefone'
 );
 
-$service = requiredString(
-    $data,
-    'service',
-    'o serviço'
-);
-
-$eventDate = requiredString(
-    $data,
-    'eventDate',
-    'a data do evento'
-);
-
-$eventTime = requiredString(
-    $data,
-    'eventTime',
-    'o horário do evento'
-);
 
 $address = requiredString(
     $data,
@@ -164,17 +134,6 @@ writeDebugLog(
     'Email: [' . $email . ']'
 );
 
-writeDebugLog(
-    'Service após requiredString: [' . $service . ']'
-);
-
-writeDebugLog(
-    'Data: [' . $eventDate . ']'
-);
-
-writeDebugLog(
-    'Hora: [' . $eventTime . ']'
-);
 
 
 /*
@@ -191,89 +150,6 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
     respond([
         'error' => 'Informe um email válido.'
-    ], 422);
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validação do serviço
-|--------------------------------------------------------------------------
-|
-| O React envia exatamente:
-|
-| Story Maker
-| Video Maker
-| Story Maker + Video Maker
-|
-*/
-
-$validServices = [
-    'Story Maker',
-    'Video Maker',
-    'Story Maker + Video Maker',
-];
-
-
-if (!in_array($service, $validServices, true)) {
-
-    writeDebugLog(
-        'ERRO: Serviço inválido.'
-    );
-
-    writeDebugLog(
-        'Serviço recebido: [' . $service . ']'
-    );
-
-    writeDebugLog(
-        'Bytes do serviço: ' .
-        json_encode(
-            array_map(
-                'ord',
-                str_split($service)
-            )
-        )
-    );
-
-    respond([
-        'error' => 'Selecione um serviço válido.',
-        'received_service' => $service
-    ], 422);
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validação da data
-|--------------------------------------------------------------------------
-*/
-
-if (!isValidDate($eventDate)) {
-
-    writeDebugLog(
-        'ERRO: Data inválida: [' . $eventDate . ']'
-    );
-
-    respond([
-        'error' => 'Informe uma data de evento válida.'
-    ], 422);
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validação da hora
-|--------------------------------------------------------------------------
-*/
-
-if (!isValidTime($eventTime)) {
-
-    writeDebugLog(
-        'ERRO: Hora inválida: [' . $eventTime . ']'
-    );
-
-    respond([
-        'error' => 'Informe um horário de evento válido.'
     ], 422);
 }
 
@@ -305,9 +181,6 @@ $statement = db()->prepare(
         name,
         email,
         phone,
-        service,
-        event_date,
-        event_time,
         address,
         event_type,
         guest_count,
@@ -318,9 +191,6 @@ $statement = db()->prepare(
         :name,
         :email,
         :phone,
-        :service,
-        :event_date,
-        :event_time,
         :address,
         :event_type,
         :guest_count,
@@ -333,9 +203,6 @@ $statement->execute([
     ':name' => $name,
     ':email' => $email,
     ':phone' => $phone,
-    ':service' => $service,
-    ':event_date' => $eventDate,
-    ':event_time' => $eventTime,
     ':address' => $address,
     ':event_type' => $eventType !== ''
         ? $eventType
@@ -374,17 +241,12 @@ sendQuoteEmail(
         'name',
         'email',
         'phone',
-        'service',
-        'eventDate',
-        'eventTime',
         'address',
         'eventType',
         'guestCount',
         'details'
     )
 );
-
-
 /*
 |--------------------------------------------------------------------------
 | Envia WhatsApp
@@ -397,9 +259,6 @@ sendQuoteWhatsapp(
         'name',
         'email',
         'phone',
-        'service',
-        'eventDate',
-        'eventTime',
         'address',
         'eventType',
         'guestCount',
@@ -438,143 +297,60 @@ function sendQuoteEmail(
 
     global $config;
 
+    $adminEmail = findAdminEmail();
 
-    /*
-    |--------------------------------------------------------------------------
-    | Busca o administrador no banco
-    |--------------------------------------------------------------------------
-    */
-
-    $adminStatement = db()->prepare(
-        'SELECT name, email
-         FROM admins
-         WHERE name = :name
-         LIMIT 1'
+    $to = trim(
+        (string)($config['mail']['to'] ?? '')
     );
 
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        $to = $adminEmail;
+    }
 
-    $adminStatement->execute([
-        ':name' => 'Administrador Bliss',
-    ]);
-
-
-    $admin = $adminStatement->fetch(
-        PDO::FETCH_ASSOC
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Verifica administrador
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-        !$admin ||
-        !filter_var(
-            $admin['email'] ?? '',
-            FILTER_VALIDATE_EMAIL
-        )
-    ) {
-
-        writeDebugLog(
-            'ERRO: Administrador Bliss não encontrado ou email inválido.'
-        );
-
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        writeDebugLog('ERRO: nenhum email de destino válido configurado para o orçamento.');
         return;
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | TO
-    |--------------------------------------------------------------------------
-    |
-    | Email cadastrado na tabela admins.
-    |
-    */
-
-    $to = trim(
-        (string)$admin['email']
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | FROM
-    |--------------------------------------------------------------------------
-    |
-    | Email informado pelo cliente.
-    |
-    */
-
-    $fromEmail = trim(
+    $replyToEmail = trim(
         (string)($quote['email'] ?? '')
     );
 
-
-    if (!filter_var(
-        $fromEmail,
-        FILTER_VALIDATE_EMAIL
-    )) {
-
-        writeDebugLog(
-            'ERRO: Email do cliente inválido no envio: [' .
-            $fromEmail .
-            ']'
-        );
-
+    if (!filter_var($replyToEmail, FILTER_VALIDATE_EMAIL)) {
+        writeDebugLog('ERRO: Email do cliente inválido no envio: [' . $replyToEmail . ']');
         return;
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Nome do cliente
-    |--------------------------------------------------------------------------
-    */
-
-    $fromName = trim(
+    $replyToName = trim(
         (string)($quote['name'] ?? '')
     );
 
-
-    if ($fromName === '') {
-        $fromName = 'Cliente';
+    if ($replyToName === '') {
+        $replyToName = 'Cliente';
     }
 
+    $fromEmail = trim(
+        (string)($config['mail']['from'] ?? '')
+    );
 
-    /*
-    |--------------------------------------------------------------------------
-    | Assunto
-    |--------------------------------------------------------------------------
-    */
+    if (!filter_var($fromEmail, FILTER_VALIDATE_EMAIL)) {
+        $fromEmail = $to;
+    }
+
+    $fromName = trim(
+        (string)($config['mail']['from_name'] ?? 'Bliss Momentos')
+    );
 
     $subjectPrefix =
         $config['mail']['subject_prefix']
         ?? '[Bliss Momentos]';
 
-
     $subject =
         "{$subjectPrefix} Novo orçamento #{$quoteId}";
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | URL do painel
-    |--------------------------------------------------------------------------
-    */
 
     $adminUrl =
         $config['mail']['admin_url']
         ?? 'https://blissmomentos.site/admin/orcamentos';
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Corpo HTML
-    |--------------------------------------------------------------------------
-    */
 
     $html = buildQuoteEmailHtml(
         $quoteId,
@@ -582,77 +358,72 @@ function sendQuoteEmail(
         $adminUrl
     );
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Cabeçalhos
-    |--------------------------------------------------------------------------
-    */
-
     $headers = [
         'MIME-Version: 1.0',
-
-        'From: ' .
-        $fromName .
-        ' <' .
-        $fromEmail .
-        '>',
-
-        'Reply-To: ' .
-        $fromEmail,
-
+        'From: ' . formatMailboxHeader($fromName, $fromEmail),
+        'Reply-To: ' . formatMailboxHeader($replyToName, $replyToEmail),
+        'Return-Path: ' . $fromEmail,
         'Content-Type: text/html; charset=UTF-8',
+        'X-Mailer: PHP/' . phpversion(),
     ];
 
+    $additionalParams = '';
 
-    /*
-    |--------------------------------------------------------------------------
-    | Envia email
-    |--------------------------------------------------------------------------
-    */
+    if (stripos(PHP_OS, 'WIN') !== 0) {
+        $additionalParams = '-f' . escapeshellarg($fromEmail);
+    }
 
-    $mailResult = @mail(
-        $to,
-        $subject,
-        $html,
-        implode("\r\n", $headers)
-    );
-
+    $mailResult = $additionalParams !== ''
+        ? mail($to, $subject, $html, implode("\r\n", $headers), $additionalParams)
+        : mail($to, $subject, $html, implode("\r\n", $headers));
 
     if ($mailResult) {
+        writeDebugLog('Email enviado para: [' . $to . ']');
+        writeDebugLog('From utilizado: [' . $fromEmail . '] Reply-To: [' . $replyToEmail . ']');
+        return;
+    }
 
-        writeDebugLog(
-            'Email enviado para: [' .
-            $to .
-            ']'
-        );
+    $lastError = error_get_last();
 
-        writeDebugLog(
-            'From utilizado: [' .
-            $fromEmail .
-            ']'
-        );
+    writeDebugLog('ERRO: mail() retornou FALSE.');
+    writeDebugLog('TO: [' . $to . ']');
+    writeDebugLog('FROM: [' . $fromEmail . ']');
+    writeDebugLog('REPLY-TO: [' . $replyToEmail . ']');
 
-    } else {
-
-        writeDebugLog(
-            'ERRO: mail() retornou FALSE.'
-        );
-
-        writeDebugLog(
-            'TO: [' .
-            $to .
-            ']'
-        );
-
-        writeDebugLog(
-            'FROM: [' .
-            $fromEmail .
-            ']'
-        );
+    if ($lastError) {
+        writeDebugLog('Último erro PHP: [' . print_r($lastError, true) . ']');
     }
 }
 
+
+function findAdminEmail(): string
+{
+    $adminStatement = db()->prepare(
+        'SELECT email
+         FROM admins
+         WHERE name = :name
+         LIMIT 1'
+    );
+
+    $adminStatement->execute([
+        ':name' => 'Administrador Bliss',
+    ]);
+
+    $admin = $adminStatement->fetch(PDO::FETCH_ASSOC);
+
+    return trim(
+        (string)($admin['email'] ?? '')
+    );
+}
+
+
+function formatMailboxHeader(string $name, string $email): string
+{
+    $safeName = str_replace(["\r", "\n", '"'], ['', '', ''], $name);
+    $safeEmail = str_replace(["\r", "\n"], ['', ''], $email);
+
+    return '"' . $safeName . '" <' . $safeEmail . '>';
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -671,6 +442,11 @@ function sendQuoteWhatsapp(
 
     if (!($whatsappConfig['enabled'] ?? false)) {
         writeDebugLog('WhatsApp desabilitado na configuração.');
+        return;
+    }
+
+    if (!function_exists('curl_init')) {
+        writeDebugLog('ERRO: extensão curl não está habilitada no PHP.');
         return;
     }
 
@@ -698,9 +474,6 @@ function sendQuoteWhatsapp(
             'name' => (string)($quote['name'] ?? ''),
             'email' => (string)($quote['email'] ?? ''),
             'phone' => (string)($quote['phone'] ?? ''),
-            'service' => (string)($quote['service'] ?? ''),
-            'eventDate' => (string)($quote['eventDate'] ?? ''),
-            'eventTime' => (string)($quote['eventTime'] ?? ''),
             'address' => (string)($quote['address'] ?? ''),
             'eventType' => nullableString($quote['eventType'] ?? null),
             'guestCount' => nullableInt($quote['guestCount'] ?? null),
@@ -799,45 +572,6 @@ function nullableInt(
     );
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| Validação da data
-|--------------------------------------------------------------------------
-*/
-
-function isValidDate(
-    string $date
-): bool {
-
-    $parsed = DateTime::createFromFormat(
-        'Y-m-d',
-        $date
-    );
-
-
-    return $parsed !== false
-        && $parsed->format('Y-m-d') === $date;
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Validação da hora
-|--------------------------------------------------------------------------
-*/
-
-function isValidTime(
-    string $time
-): bool {
-
-    return preg_match(
-        '/^\d{2}:\d{2}(:\d{2})?$/',
-        $time
-    ) === 1;
-}
-
-
 /*
 |--------------------------------------------------------------------------
 | HTML DO EMAIL
@@ -865,25 +599,7 @@ function buildQuoteEmailHtml(
     );
 
 
-    $service = escapeEmailValue(
-        $quote['service']
-    );
 
-
-    $eventDate = escapeEmailValue(
-        formatBrazilianDate(
-            (string)$quote['eventDate']
-        )
-    );
-
-
-    $eventTime = escapeEmailValue(
-        substr(
-            (string)$quote['eventTime'],
-            0,
-            5
-        )
-    );
 
 
     $address = escapeEmailValue(
@@ -898,8 +614,9 @@ function buildQuoteEmailHtml(
 
 
     $guestCount = escapeEmailValue(
-        $quote['guestCount']
-        ?: 'Não informado'
+        ($quote['guestCount'] ?? '') !== ''
+            ? (string)$quote['guestCount']
+            : 'Não informado'
     );
 
 
@@ -1071,7 +788,7 @@ function buildQuoteEmailHtml(
         color:#1c1c1c;
     "
 >
-    {$service}
+    Orçamento aberto
 </h2>
 
 
@@ -1082,7 +799,7 @@ function buildQuoteEmailHtml(
         color:#1c1c1c;
     "
 >
-    {$eventDate} às {$eventTime}
+    Cliente deseja alinhar formato, disponibilidade e proposta por contato.
 </p>
 
 
@@ -1446,28 +1163,5 @@ function escapeEmailValue(
         (string)$value,
         ENT_QUOTES,
         'UTF-8'
-    );
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Formata data brasileira
-|--------------------------------------------------------------------------
-*/
-
-function formatBrazilianDate(
-    string $date
-): string {
-
-    $timestamp = strtotime($date);
-
-    if (!$timestamp) {
-        return $date;
-    }
-
-    return date(
-        'd/m/Y',
-        $timestamp
     );
 }

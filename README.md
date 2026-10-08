@@ -101,6 +101,14 @@ cat > /etc/systemd/system/whatsapp-api.service <<'EOF'
 Description=Story Maker WhatsApp API
 After=network.target
 
+Apagar o servico:
+
+sudo systemctl stop whatsapp-api
+sudo systemctl disable whatsapp-api
+sudo rm /etc/systemd/system/whatsapp-api.service
+sudo systemctl daemon-reload
+sudo systemctl reset-failed
+
 [Service]
 Type=simple
 WorkingDirectory=/var/whatsapp-api

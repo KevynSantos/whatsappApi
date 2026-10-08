@@ -11,6 +11,7 @@ return [
     'mail' => [
         'to' => 'contato@seudominio.com',
         'from' => 'no-reply@seudominio.com',
+        'from_name' => 'Bliss Momentos',
         'subject_prefix' => '[Bliss Momentos]',
         'admin_url' => 'https://blissmomentos.site/admin/orcamentos',
     ],

@@ -8,9 +8,6 @@ def test_build_quote_lead_message_includes_form_details():
             name="Maria",
             email="maria@email.com",
             phone="21999999999",
-            service="Story Maker",
-            eventDate="2026-10-20",
-            eventTime="15:30",
             address="Rua das Flores, 123",
             eventType="Aniversário",
             guestCount=80,
@@ -24,9 +21,7 @@ def test_build_quote_lead_message_includes_form_details():
     assert "Maria" in message
     assert "maria@email.com" in message
     assert "21999999999" in message
-    assert "Story Maker" in message
-    assert "2026-10-20" in message
-    assert "15:30" in message
+    assert "Orçamento aberto" in message
     assert "Rua das Flores, 123" in message
     assert "Aniversário" in message
     assert "80" in message
