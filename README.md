@@ -17,6 +17,55 @@ O projeto abre uma instância persistente do Chromium, acessa `https://web.whats
 - `POST /whatsapp/send-budget`: alias compatível com o payload de orçamento/lead.
 - `POST /whatsapp/logout`: fecha a sessão. Use `?delete_profile=true` para apagar também os dados do Chromium.
 
+## Gerar o ZIP para Deploy
+
+No Windows/PowerShell, rode na pasta `C:\workspace\whatsappApi`:
+
+```powershell
+$root = 'C:\workspace\whatsappApi'
+$stageRoot = Join-Path $root 'dist-package'
+$stage = Join-Path $stageRoot 'whatsapp-api'
+$zip = Join-Path $root 'whatsapp-api.zip'
+$excludeDirs = @('.git', '.venv', 'data', '__pycache__', '.pytest_cache', '.idea', 'dist-package')
+$excludeFiles = @('whatsapp-api.zip', 'config.php', '.DS_Store')
+
+if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
+New-Item -ItemType Directory -Path $stage | Out-Null
+
+Get-ChildItem -LiteralPath $root -Force -Recurse -ErrorAction SilentlyContinue |
+  Where-Object {
+    $relative = $_.FullName.Substring($root.Length).TrimStart([char]'\\')
+    $parts = $relative -split '\\'
+    $dirExcluded = $false
+
+    foreach ($part in $parts) {
+      if ($excludeDirs -contains $part) { $dirExcluded = $true; break }
+    }
+
+    -not $dirExcluded -and (-not $_.PSIsContainer) -and ($excludeFiles -notcontains $_.Name) -and ($_.Extension -ne '.pyc')
+  } |
+  ForEach-Object {
+    $relative = $_.FullName.Substring($root.Length).TrimStart([char]'\\')
+    $dest = Join-Path $stage $relative
+    $destDir = Split-Path -Parent $dest
+
+    if (-not (Test-Path -LiteralPath $destDir)) { New-Item -ItemType Directory -Path $destDir | Out-Null }
+    Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
+  }
+
+if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+Remove-Item -LiteralPath $stageRoot -Recurse -Force
+```
+
+O arquivo final será criado em:
+
+```text
+C:\workspace\whatsappApi\whatsapp-api.zip
+```
+
+Esse pacote não leva `api/config.php`, sessão do Chromium, cache Python, `.venv`, `.git` nem arquivos locais da IDE.
+
 ## Instalação no Debian
 
 Se você colocou o projeto por `.zip` no servidor:
@@ -101,14 +150,6 @@ cat > /etc/systemd/system/whatsapp-api.service <<'EOF'
 Description=Story Maker WhatsApp API
 After=network.target
 
-Apagar o servico:
-
-sudo systemctl stop whatsapp-api
-sudo systemctl disable whatsapp-api
-sudo rm /etc/systemd/system/whatsapp-api.service
-sudo systemctl daemon-reload
-sudo systemctl reset-failed
-
 [Service]
 Type=simple
 WorkingDirectory=/var/whatsapp-api
@@ -120,6 +161,16 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
+```
+
+Para apagar/remover o serviço depois, use:
+
+```bash
+systemctl stop whatsapp-api
+systemctl disable whatsapp-api
+rm /etc/systemd/system/whatsapp-api.service
+systemctl daemon-reload
+systemctl reset-failed
 ```
 
 Recarregue o systemd:
@@ -230,9 +281,6 @@ curl -X POST http://localhost:8000/whatsapp/send-quote \
       "name": "Maria Silva",
       "email": "maria@email.com",
       "phone": "21988887777",
-      "service": "Story Maker",
-      "eventDate": "2026-10-20",
-      "eventTime": "15:30",
       "address": "Rua das Flores, 123 - Rio de Janeiro/RJ",
       "eventType": "Aniversário",
       "guestCount": 80,
@@ -243,7 +291,7 @@ curl -X POST http://localhost:8000/whatsapp/send-quote \
   }'
 ```
 
-O campo `phone` de fora é o número que vai receber a mensagem, por exemplo o WhatsApp da video maker/story maker. O campo `quote.phone` é o telefone informado pelo cliente no formulário.
+O campo `phone` de fora é o número que vai receber a mensagem, por exemplo o WhatsApp da video maker/story maker. O campo `quote.phone` é o telefone informado pelo cliente no formulário. O orçamento é aberto, sem serviço fixo, data ou horário obrigatório.
 
 ## Integração com o PHP do Formulário
 
