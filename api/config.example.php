@@ -18,7 +18,6 @@ return [
     'whatsapp' => [
         'enabled' => true,
         'api_url' => 'http://127.0.0.1:8000',
-        'recipient_phone' => '5521999999999',
         'timeout_seconds' => 8,
     ],
     'app' => [

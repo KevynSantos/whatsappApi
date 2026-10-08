@@ -291,7 +291,7 @@ curl -X POST http://localhost:8000/whatsapp/send-quote \
   }'
 ```
 
-O campo `phone` de fora é o número que vai receber a mensagem, por exemplo o WhatsApp da video maker/story maker. O campo `quote.phone` é o telefone informado pelo cliente no formulário. O orçamento é aberto, sem serviço fixo, data ou horário obrigatório.
+O campo `phone` de fora é o número que vai receber a mensagem. Na integração com o PHP, esse número vem da coluna `phone` da tabela `admins`. O campo `quote.phone` é o telefone informado pelo cliente no formulário. O orçamento é aberto, sem serviço fixo, data ou horário obrigatório.
 
 ## Integração com o PHP do Formulário
 
@@ -303,20 +303,20 @@ No `api/config.php`, configure:
 'whatsapp' => [
     'enabled' => true,
     'api_url' => 'http://127.0.0.1:8000',
-    'recipient_phone' => '5521999999999',
     'timeout_seconds' => 8,
 ],
 ```
 
 Campos:
 
+- O destinatário do WhatsApp automático vem da coluna `phone` da tabela `admins`.
 - `enabled`: liga/desliga o envio automático por WhatsApp.
 - `api_url`: URL interna da API Python. Se PHP e Python estão no mesmo servidor, use `http://127.0.0.1:8000`.
-- `recipient_phone`: WhatsApp da video maker/story maker que vai receber os dados do formulário.
 - `timeout_seconds`: tempo máximo para o PHP esperar a API Python responder.
 
-O PHP precisa da extensão `curl` habilitada. No Debian/Ubuntu:
+Para o administrador inicial, o `schema.sql` do site cadastra o telefone `+55 21 96440-2414`.
 
+O PHP precisa da extensão `curl` habilitada. No Debian/Ubuntu:
 ```bash
 apt install -y php-curl
 systemctl restart apache2

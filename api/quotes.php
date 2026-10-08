@@ -297,7 +297,8 @@ function sendQuoteEmail(
 
     global $config;
 
-    $adminEmail = findAdminEmail();
+    $admin = findQuoteAdmin();
+    $adminEmail = $admin['email'];
 
     $to = trim(
         (string)($config['mail']['to'] ?? '')
@@ -396,10 +397,10 @@ function sendQuoteEmail(
 }
 
 
-function findAdminEmail(): string
+function findQuoteAdmin(): array
 {
     $adminStatement = db()->prepare(
-        'SELECT email
+        'SELECT email, phone
          FROM admins
          WHERE name = :name
          LIMIT 1'
@@ -409,11 +410,12 @@ function findAdminEmail(): string
         ':name' => 'Administrador Bliss',
     ]);
 
-    $admin = $adminStatement->fetch(PDO::FETCH_ASSOC);
+    $admin = $adminStatement->fetch(PDO::FETCH_ASSOC) ?: [];
 
-    return trim(
-        (string)($admin['email'] ?? '')
-    );
+    return [
+        'email' => trim((string)($admin['email'] ?? '')),
+        'phone' => trim((string)($admin['phone'] ?? '')),
+    ];
 }
 
 
@@ -455,12 +457,11 @@ function sendQuoteWhatsapp(
         '/'
     );
 
-    $recipientPhone = trim(
-        (string)($whatsappConfig['recipient_phone'] ?? '')
-    );
+    $admin = findQuoteAdmin();
+    $recipientPhone = normalizeWhatsappPhone($admin['phone']);
 
     if ($apiUrl === '' || $recipientPhone === '') {
-        writeDebugLog('WhatsApp não enviado: api_url ou recipient_phone não configurado.');
+        writeDebugLog('WhatsApp não enviado: api_url não configurado ou telefone do administrador ausente.');
         return;
     }
 
@@ -544,6 +545,23 @@ function sendQuoteWhatsapp(
 }
 
 
+
+function normalizeWhatsappPhone(
+    string $phone
+): string {
+
+    $digits = preg_replace('/\D+/', '', $phone) ?? '';
+
+    if ($digits === '') {
+        return '';
+    }
+
+    if (strlen($digits) <= 11) {
+        $digits = '55' . $digits;
+    }
+
+    return $digits;
+}
 function nullableString(
     mixed $value
 ): ?string {
